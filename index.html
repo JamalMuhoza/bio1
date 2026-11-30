@@ -1379,7 +1379,7 @@ var SLDDATA={};function sldData(u){if(SLDDATA[u])return Promise.resolve(SLDDATA[
 /* the ready-made PDF from the class server (made when the slides are published); made in the browser only if it is missing */
 function sldPdfName(c){return "Chapter "+c.num+" - "+String(c.title).replace(/[\\\/:*?"<>|]/g,"")+" (slides).pdf"}
 function sldSave(blob,name){var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},4000)}
-function sldPdf(btn){var c=sldPdfCh();if(!c||btn.disabled)return;var lab=btn.innerHTML;btn.disabled=true;btn.textContent="Downloading...";
+function sldPdf(btn){var c=sldPdfCh();if(!c||btn.disabled)return;if(c.pdfMake)return sldPdfMake(btn);var lab=btn.innerHTML;btn.disabled=true;btn.textContent="Downloading...";
  (typeof api==="function"?api("slidepdf",{ch:c.id}):Promise.reject()).then(function(r){if(!r||!r.ok||!r.b64)throw new Error(r&&r.error||"missing");
   var bin=atob(r.b64),u=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);sldSave(new Blob([u],{type:"application/pdf"}),sldPdfName(c));btn.disabled=false;btn.innerHTML=lab})
  .catch(function(){btn.disabled=false;btn.innerHTML=lab;sldPdfMake(btn)})}
