@@ -268,7 +268,7 @@ function body(c,st){
  }
  if(st.err)h+='<p class="msg err">'+esc(st.err)+'</p>';
  if(!o){if(!st.need&&!st.err)h+='<div class="skel" aria-hidden="true"></div>';return h}
- var g=o.g;
+ var g=o.g||{};o.todo=o.todo||[];o.cur=o.cur||[];o.bh=o.bh||[];o.dist=o.dist||{};o.open=o.open||{quiz:0,hw:0,exam:0};o.rel=o.rel||{};o.prog=o.prog||{n:0};
  h+='<div class="stats"><div class="stat"><b>'+o.n+'</b><span>students enrolled</span></div>'+
   '<div class="stat'+(o.wait?' hot':'')+'"><b>'+o.wait+'</b><span>waiting for grading</span></div>'+
   '<div class="stat"><b>'+pc(o.avg)+'</b><span>class average</span></div></div>';
@@ -420,7 +420,7 @@ function signOut(){
 build();
 CLASSES.forEach(function(c){
  var st=STATE[c.k]={sum:null,at:0,err:"",need:"",busy:false,stale:false};
- try{var z=JSON.parse(localStorage.getItem(cacheKey(c))||"null");if(z&&z.sum&&session(c)){st.sum=z.sum;st.at=z.at;st.stale=true}}catch(e){}
+ try{var z=JSON.parse(localStorage.getItem(cacheKey(c))||"null");if(z&&z.sum&&z.sum.todo&&z.sum.cur&&z.sum.bh&&session(c)){st.sum=z.sum;st.at=z.at;st.stale=true}}catch(e){}
  draw(c);
 });
 totals();
