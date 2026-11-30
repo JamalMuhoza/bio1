@@ -78,6 +78,23 @@ h1{font:400 26px/1.1 var(--slab);margin:0;color:var(--acc)}
 .behind .why{color:var(--muted);text-align:right}
 .dim{color:var(--muted)}
 .eg p{margin:0 0 10px;color:var(--muted)}
+a.row{text-decoration:none;color:inherit}
+a.row:hover b,a.row:hover .t{text-decoration:underline}
+.go{display:grid;gap:5px;margin-top:8px;font-size:13.5px}
+.go a{display:flex;justify-content:space-between;gap:10px;padding:5px 8px;border-radius:3px;background:var(--warn-bg);text-decoration:none;color:var(--ink)}
+.go a:hover span:first-child{text-decoration:underline}
+.go a span:last-child{color:var(--muted);text-align:right}
+.behind .nm{min-width:0}
+.behind .nm small{display:block;color:var(--muted);font-size:12px}
+#signin{display:none;margin:0 0 14px}
+#signin form{display:grid;gap:8px;max-width:420px}
+#signin label{font-size:12.5px;color:var(--muted);display:grid;gap:3px}
+#signin input{font:15px var(--sans);padding:9px 10px;border:1px solid var(--rule);border-radius:3px;background:var(--bg);color:var(--ink)}
+#signin details{font-size:13px}
+#signin summary{cursor:pointer;color:var(--muted);margin:2px 0 6px}
+#signin ul{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:3px;font-size:13.5px}
+#signin li.bad{color:var(--bad)}
+.who{font-size:13px;color:var(--muted)}
 footer{margin-top:22px;color:var(--muted);font-size:12.5px}
 </style>
 </head>
@@ -87,11 +104,15 @@ footer{margin-top:22px;color:var(--muted);font-size:12.5px}
   <h1>Teaching Hub</h1>
   <span class="sp"></span>
   <span class="top-note" id="upd" aria-live="polite"></span>
+  <span class="who" id="who"></span>
+  <button class="btn" id="sgn" type="button">Sign in</button>
+  <button class="btn" id="sgo" type="button" style="display:none">Sign out</button>
   <button class="btn pri" id="ref" type="button">Refresh</button>
  </header>
+ <section class="card" id="signin" aria-label="Sign in to all classes"></section>
  <div id="total" role="status"></div>
  <main class="grid" id="grid"></main>
- <footer>Read-only. Numbers come from each class server and refresh every 2 minutes. Sign-in is the one each class page already keeps in this browser.</footer>
+ <footer>Read-only. Numbers come from each class server and refresh every 5 minutes. Signing in here signs this browser in to every class page; the password is not stored.</footer>
 </div>
 <script>
 (function(){
@@ -103,7 +124,7 @@ var CLASSES=[
  {k:"ic",t:"Introduction to Chemistry",p:"/introchem/",sk:"uam_session_icsite",api:G+"AKfycbxchZSBh4uEK2Ah82_Ad04QSEJ0veqJbxtUVr2Sq_vYPgVl3WcjHfFNMF2KJN2vGKUx/exec"},
  {k:"bio2",t:"Biochemistry II",p:"/biochem2/",sk:"uam_session_bio2site",api:G+"AKfycbzeCVRXtajZgJKf_5w9DGVvknFHJEpJFvTJQszEcRNuUMXJfPo5Mu8pzD83MZv-O-Af/exec"}
 ];
-var EVERY=120000, TIMEOUT=45000, ADMIN_DAYS=7;
+var EVERY=300000, TIMEOUT=45000, ADMIN_DAYS=7;
 var $=function(s){return document.querySelector(s)};
 var esc=function(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})};
 var STATE={}; /* per class: {sum, at, err, need, busy} */
@@ -140,7 +161,9 @@ function gsum(s,skip){
 function summarize(r){
  var now=Date.now(),S=r.students||[],items=r.items||[],hw=r.hw||[],rel=r.released||{};
  var emails={};S.forEach(function(s){emails[s.email]=1});
- var N=S.length,o={n:N};
+ var N=S.length,o={n:N},ttl={},todo={};
+ items.forEach(function(it){ttl[it.id]=it.title||it.id});
+ function add(id,kind){var x=todo[id]||(todo[id]={id:id,t:ttl[id]||id,n:0,k:{}});x.n++;x.k[kind]=(x.k[kind]||0)+1}
  /* waiting for grading */
  var g={review:0,manual:0,ai:0,files:0,quizws:0},lastIn=0,lastGr=0;
  hw.forEach(function(i){
@@ -150,14 +173,16 @@ function summarize(r){
   if(i.grade&&i.grade.date>lastGr)lastGr=i.grade.date;
   if(!i.grade||last>(i.grade.date||0)){
    if(i.ws==="review")g.review++;else if(i.ws==="manual")g.manual++;else if(i.ws==="ai")g.ai++;else g.files++;
+   if(i.ws!=="ai")add("hw:"+i.chapter,i.ws==="review"?"review":i.ws==="manual"?"hand":"hw");
   }
  });
  var pend={};
  S.forEach(function(s){Object.keys(s.ws||{}).forEach(function(id){
   if(id.indexOf("hw:")===0||s.ws[id]==="ok")return;
-  if(s.quizzes&&s.quizzes[id]){g.quizws++;(pend[s.email]=pend[s.email]||{})[id]=1}
+  if(s.quizzes&&s.quizzes[id]){g.quizws++;add(id,"quiz");(pend[s.email]=pend[s.email]||{})[id]=1}
  })});
  o.g=g;o.wait=g.review+g.manual+g.ai+g.files+g.quizws;
+ o.todo=Object.keys(todo).map(function(k){return todo[k]}).sort(function(a,b){return b.n-a.n||(a.t<b.t?-1:1)}).slice(0,5);
  /* grades */
  var gr=[],dist={a:0,b:0,c:0,d:0,f:0,none:0},sum=0;
  var gby={};
@@ -168,8 +193,10 @@ function summarize(r){
  });
  o.avg=gr.length?sum/gr.length:null;o.dist=dist;
  /* items: completion for the ones open now */
- var hwDone={},qDone={};
+ var hwDone={},qDone={},qLast={},lastQ=0,lastQItem="",sLast={};
  S.forEach(function(s){
+  Object.keys(s.quizzes||{}).forEach(function(id){var d=Number(s.quizzes[id].date)||0;if(!d)return;
+   if(d>(qLast[id]||0))qLast[id]=d;if(d>(sLast[s.email]||0))sLast[s.email]=d;if(d>lastQ){lastQ=d;lastQItem=id}});
   Object.keys(s.uploads||{}).forEach(function(ch){if(s.uploads[ch]>0)hwDone[ch]=(hwDone[ch]||0)+1});
   Object.keys(s.grades||{}).forEach(function(k){var p=k.split("|");if(p[1]==="homework"&&!(s.uploads&&s.uploads[p[0]]>0))hwDone[p[0]]=(hwDone[p[0]]||0)+1});
   Object.keys(s.quizzes||{}).forEach(function(id){qDone[id]=(qDone[id]||0)+1});
@@ -180,7 +207,7 @@ function summarize(r){
   var done=it.kind==="hw"?(hwDone[String(it.id).replace(/^hw:/,"")]||0):(qDone[it.id]||0);
   if(isOpen&&open.hasOwnProperty(it.kind))open[it.kind]++;
   if(it.kind!=="hw"){relT++;if(rel[it.id])relN++}
-  if(isOpen&&N)list.push({t:it.title||it.id,done:done,due:it.due?Number(it.due):0,ord:list.length});
+  if(isOpen&&N)list.push({id:it.id,last:it.kind==="hw"?0:(qLast[it.id]||0),t:it.title||it.id,done:done,due:it.due?Number(it.due):0,ord:list.length});
  });
  o.open=open;o.rel={n:relN,t:relT};
  var cur=list.filter(function(x){return x.done<N});
@@ -209,11 +236,11 @@ function summarize(r){
   if(miss)why.push(miss+" missing");
   if(v!==null&&v<.7)why.push("grade "+Math.round(v*100)+"%");
   if(!why.length&&anyIn&&!Object.keys(s.quizzes||{}).length&&!Object.keys(s.uploads||{}).length)why.push("nothing turned in");
-  if(why.length)bh.push({name:s.name||s.email,miss:miss,v:v===null?2:v,why:why.join(", ")});
+  if(why.length)bh.push({email:s.email,lastQ:sLast[s.email]||0,name:s.name||s.email,miss:miss,v:v===null?2:v,why:why.join(", ")});
  });
  bh.sort(function(a,b){return b.miss-a.miss||a.v-b.v||(a.name<b.name?-1:1)});
  o.bh=bh.slice(0,5);o.bhMore=Math.max(0,bh.length-5);
- o.lastIn=lastIn;o.lastGr=lastGr;
+ o.lastIn=lastIn;o.lastGr=lastGr;o.lastQ=lastQ;o.lastQT=lastQItem?ttl[lastQItem]||lastQItem:"";o.qTimes=lastQ>0;
  return o;
 }
 
@@ -229,14 +256,15 @@ function ago(t){
  return new Date(t).toLocaleDateString();
 }
 function pc(v){return v===null||v===undefined?"--":Math.round(v*100)+"%"}
-function plural(n,w){return n+" "+w+(n===1?"":"s")}
+function plural(n,w){return n+" "+(n===1?w:w=="class"?"classes":w+"s")}
+function dl(c,h){return c.p+"?as=teacher"+(h?"#"+h:"")}
 function links(c){
  return '<div class="links"><a class="btn pri" href="'+c.p+'?as=teacher">Teacher view</a><a class="btn" href="'+c.p+'?as=student">Student view</a></div>';
 }
 function body(c,st){
  var o=st.sum,h="";
  if(st.need){
-  h+='<p class="msg">'+(st.need==="bad"?'This class no longer accepts the saved sign-in. ':'Sign in to this class once to see live data. ')+'<a href="'+c.p+'?as=teacher">Open the teacher view</a>, sign in, and return here.</p>';
+  h+='<p class="msg">'+(st.need==="bad"?'This class no longer accepts the saved sign-in. ':'Not signed in to this class. ')+'Use <b>Sign in</b> above to see live data.</p>';
  }
  if(st.err)h+='<p class="msg err">'+esc(st.err)+'</p>';
  if(!o){if(!st.need&&!st.err)h+='<div class="skel" aria-hidden="true"></div>';return h}
@@ -252,6 +280,9 @@ function body(c,st){
  if(g.ai)ch.push('<span class="chip">'+g.ai+' waiting for auto grading</span>');
  if(!ch.length)ch.push('<span class="chip">Nothing waiting</span>');
  h+='<div class="chips">'+ch.join("")+'</div>';
+ if(o.todo.length)h+='<div class="go">'+o.todo.map(function(x){var kk=x.k,w=[];
+  if(kk.review)w.push(kk.review+' to review');if(kk.hand)w.push(kk.hand+' by hand');if(kk.hw)w.push(kk.hw+' to grade');if(kk.quiz)w.push(kk.quiz+' to approve');
+  return '<a href="'+esc(dl(c,"item="+encodeURIComponent(x.id)))+'"><span>'+esc(x.t)+'</span><span>'+w.join(", ")+'</span></a>'}).join("")+'</div>';
  /* grade distribution */
  var d=o.dist,tot=o.n||1,seg=[["a","A 90+","--g-a"],["b","B 80s","--g-b"],["c","C 70s","--g-c"],["d","D 60s","--g-d"],["f","F below 60","--g-f"],["none","no grade yet","--g-n"]];
  h+='<div class="sec"><h3>Grades</h3><div class="dist" role="img" aria-label="Grade distribution">'+seg.map(function(s){return d[s[0]]?'<i style="width:'+(100*d[s[0]]/tot)+'%;background:var('+s[2]+')"></i>':""}).join("")+'</div>'+
@@ -265,13 +296,13 @@ function body(c,st){
  if(o.prog.n)pr+='<div><dt>Sections mastered</dt><dd>'+(Math.round(o.prog.avg*10)/10)+' per student</dd></div>';
  pr+='</dl>';
  if(o.cur.length)pr+='<div class="bars" style="margin-top:10px">'+o.cur.map(function(x){var p=o.n?x.done/o.n:0;
-  return '<div class="bar"><span class="t">'+esc(x.t)+(x.due?' <span class="dim">due '+new Date(x.due).toLocaleDateString(undefined,{month:"short",day:"numeric"})+'</span>':'')+'</span><span class="n">'+x.done+' / '+o.n+'</span><span class="m"><i style="width:'+Math.round(p*100)+'%"></i></span></div>'}).join("")+
+  return '<a class="bar row" href="'+esc(dl(c,"item="+encodeURIComponent(x.id)))+'"><span class="t">'+esc(x.t)+(x.due?' <span class="dim">due '+new Date(x.due).toLocaleDateString(undefined,{month:"short",day:"numeric"})+'</span>':'')+'</span><span class="n">'+x.done+' / '+o.n+(x.last?' &middot; last '+ago(x.last):'')+'</span><span class="m"><i style="width:'+Math.round(p*100)+'%"></i></span></a>'}).join("")+
   (o.curMore?'<span class="dim" style="font-size:12.5px">+ '+o.curMore+' more open and incomplete</span>':'')+'</div>';
  h+='<div class="sec"><h3>Progress</h3>'+pr+'</div>';
  /* behind */
- h+='<div class="sec"><h3>Falling behind</h3>'+(o.bh.length?'<ul class="behind">'+o.bh.map(function(b){return '<li><b>'+esc(b.name)+'</b><span class="why">'+esc(b.why)+'</span></li>'}).join("")+(o.bhMore?'<li class="dim">+ '+o.bhMore+' more</li>':'')+'</ul>':'<span class="dim">Nobody flagged</span>')+'</div>';
+ h+='<div class="sec"><h3>Falling behind</h3>'+(o.bh.length?'<ul class="behind">'+o.bh.map(function(b){return '<li><a class="row nm" href="'+esc(dl(c,"student="+encodeURIComponent(b.email)))+'"><b>'+esc(b.name)+'</b>'+(b.lastQ?'<small>last quiz '+ago(b.lastQ)+'</small>':'')+'</a><span class="why">'+esc(b.why)+'</span></li>'}).join("")+(o.bhMore?'<li class="dim">+ '+o.bhMore+' more</li>':'')+'</ul>':'<span class="dim">Nobody flagged</span>')+'</div>';
  /* activity */
- h+='<div class="sec"><h3>Activity</h3><dl class="kv"><div><dt>Last homework turned in</dt><dd>'+ago(o.lastIn)+'</dd></div><div><dt>Last homework graded</dt><dd>'+ago(o.lastGr)+'</dd></div></dl></div>';
+ h+='<div class="sec"><h3>Activity</h3><dl class="kv"><div><dt>Last quiz submitted</dt><dd>'+(o.qTimes?ago(o.lastQ)+(o.lastQT?' <span class="dim">'+esc(o.lastQT)+'</span>':''):'<span class="dim">not reported by the server yet</span>')+'</dd></div><div><dt>Last homework turned in</dt><dd>'+ago(o.lastIn)+'</dd></div><div><dt>Last homework graded</dt><dd>'+ago(o.lastGr)+'</dd></div></dl></div>';
  return h;
 }
 function draw(c){
@@ -325,6 +356,67 @@ function all(){
   b.disabled=false;$("#upd").textContent="Updated "+hhmm(Date.now());
  });
 }
+
+/* ---------- one sign-in for every class: the same login call and the same stored sign-in the class page makes ---------- */
+function sha(t){return crypto.subtle.digest("SHA-256",new TextEncoder().encode(t)).then(function(d){return Array.prototype.map.call(new Uint8Array(d),function(x){return("0"+x.toString(16)).slice(-2)}).join("")})}
+function login(c,e,h){
+ var ctl=window.AbortController?new AbortController():null,tm=ctl?setTimeout(function(){ctl.abort()},TIMEOUT):0;
+ return fetch(c.api,{method:"POST",body:JSON.stringify({action:"login",email:e,h:h}),signal:ctl?ctl.signal:undefined}).then(function(r){clearTimeout(tm);return r.json()},function(x){clearTimeout(tm);throw x});
+}
+function put(k,w){try{localStorage.setItem(k,JSON.stringify(w));return localStorage.getItem(k)!==null}catch(e){return false}}
+/* one account against one class; stores under the keys the page itself uses (?as=teacher, ?as=student, no ?as) */
+function enter(c,e,pw){
+ return sha(e+":"+pw).then(function(h){return login(c,e,h).then(function(res){
+  if(!res||!res.ok||!res.user)return {ok:false,why:"not on this class list"};
+  var w={e:e,h:h,n:res.user.name,r:res.user.role,t:Date.now()},ok=true;
+  if(w.r==="admin"){ok=put(c.sk+"_teacher",w)&&put(c.sk,w)}else ok=put(c.sk+"_student",w);
+  return ok?{ok:true,role:w.r}:{ok:false,why:"this browser would not save the sign-in"};
+ })}).catch(function(x){return {ok:false,why:x&&x.name==="AbortError"?"server took too long":"could not reach the class server"}});
+}
+function anySession(){return CLASSES.some(function(c){return session(c)})}
+function who(){
+ var w=null;CLASSES.forEach(function(c){var x=session(c);if(x&&!w)w=x});
+ $("#who").textContent=w?w.n||w.e:"";$("#sgo").style.display=w?"":"none";$("#sgn").textContent=w?"Sign in again":"Sign in";
+}
+function panel(show){
+ var el=$("#signin");
+ if(!show){el.style.display="none";return}
+ if(!el.firstChild){
+  el.innerHTML='<form id="sif" autocomplete="on"><label>UAM email<input id="sie" type="email" required autocomplete="username"></label><label>Password (student ID)<input id="sip" type="password" required autocomplete="current-password"></label>'+
+   '<details><summary>Student view account (optional)</summary><label>Student email<input id="sse" type="email" autocomplete="off"></label><label>Student ID<input id="ssp" type="password" autocomplete="off"></label></details>'+
+   '<div><button class="btn pri" id="sig" type="submit">Sign in to all classes</button></div><ul id="sir" aria-live="polite"></ul></form>';
+  $("#sif").addEventListener("submit",doSign);
+ }
+ el.style.display="block";
+}
+function doSign(ev){
+ ev.preventDefault();
+ var e=$("#sie").value.trim().toLowerCase(),pw=$("#sip").value.trim(),se=$("#sse").value.trim().toLowerCase(),sp=$("#ssp").value.trim(),b=$("#sig"),ul=$("#sir");
+ if(!e||!pw)return;
+ $("#sip").value="";$("#ssp").value="";
+ b.disabled=true;b.textContent="Signing in...";ul.innerHTML="";
+ Promise.all(CLASSES.map(function(c){
+  return enter(c,e,pw).then(function(r){
+   if(r.ok&&se&&sp)return enter(c,se,sp).then(function(q){r.stu=q;return r});
+   return r});
+ })).then(function(R){
+  ul.innerHTML=R.map(function(r,i){var t=CLASSES[i].t,m=r.ok?"signed in":r.why;
+   if(r.ok&&r.role!=="admin")m="signed in as a student only";
+   if(r.stu)m+=r.stu.ok?(r.stu.role==="admin"?"; that student account is a teacher account, student view not set":"; student view signed in"):"; student view not signed in ("+r.stu.why+")";
+   return '<li class="'+(r.ok?"":"bad")+'">'+esc(t)+": "+esc(m)+'</li>'}).join("");
+  b.disabled=false;b.textContent="Sign in to all classes";
+  who();all();
+  if(R.every(function(r){return r.ok}))setTimeout(function(){panel(false)},2500);
+ });
+}
+function signOut(){
+ var hs=[];
+ CLASSES.forEach(function(c){[c.sk,c.sk+"_teacher",c.sk+"_student"].forEach(function(k){
+  try{var w=JSON.parse(localStorage.getItem(k)||"null");if(w&&w.h)hs.push(w.h);localStorage.removeItem(k)}catch(e){}})});
+ try{var del=[],i,k;for(i=0;i<localStorage.length;i++){k=localStorage.key(i);if(k&&(k.indexOf("hub:last:")===0||hs.some(function(h){return k.indexOf(h)>=0})))del.push(k)}del.forEach(function(k){localStorage.removeItem(k)})}catch(e){}
+ CLASSES.forEach(function(c){STATE[c.k]={sum:null,at:0,err:"",need:"in",busy:false,stale:false};draw(c)});
+ totals();who();$("#upd").textContent="";panel(true);
+}
 build();
 CLASSES.forEach(function(c){
  var st=STATE[c.k]={sum:null,at:0,err:"",need:"",busy:false,stale:false};
@@ -333,6 +425,9 @@ CLASSES.forEach(function(c){
 });
 totals();
 $("#ref").onclick=all;
+$("#sgn").onclick=function(){panel($("#signin").style.display!=="block")};
+$("#sgo").onclick=signOut;
+who();panel(!anySession());
 all();
 setInterval(function(){if(!document.hidden)all()},EVERY);
 document.addEventListener("visibilitychange",function(){
