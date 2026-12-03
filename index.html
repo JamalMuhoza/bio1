@@ -1498,7 +1498,7 @@ function lvStep(first){var shw=document.getElementById("shw");if(!shw||!SHOW)ret
    and draws a crisp glowing outline around it; several parts of one bullet are visited one after the other. The picture itself is
    never dimmed, veiled or filtered. Data: live/<chapter>.json "ann", one entry per bullet ---------- */
 function lvChap(t){t=t||(typeof topicById==="function"?topicById(S.tid):null);if(!t)return null;var c=t._ch||(typeof ALLCH!=="undefined"?ALLCH.filter(function(x){return x.topics.indexOf(t)>=0})[0]:null);return c?c.id:null}
-function lvData(){var f=lvChap();if(!f)return Promise.reject(0);if(!LV.data[f])LV.data[f]=fetch(LV.B+"live/"+f+".json?v=8").then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){(LV.dd=LV.dd||{})[f]=j;return j}).catch(function(x){delete LV.data[f];throw x});return LV.data[f]}
+function lvData(){var f=lvChap();if(!f)return Promise.reject(0);if(!LV.data[f])LV.data[f]=fetch(LV.B+"live/"+f+".json?v=9").then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){(LV.dd=LV.dd||{})[f]=j;return j}).catch(function(x){delete LV.data[f];throw x});return LV.data[f]}
 function lvAnn(d){var x=SHOW&&SHOW.list[SHOW.k];if(!x||!d||!d.ann)return null;return d.ann[S.tid+"|"+lvTxt(x.title)]||null}
 function lvFig(st,first){var shw=document.getElementById("shw"),f=shw&&shw.querySelector(".shwslide .sldf"),el=f&&f.querySelector(":scope > img,:scope > svg");if(!el)return;
  var k=SHOW.k;lvData().then(function(d){if(!SHOW||SHOW.k!==k||!el.isConnected)return;var a=lvAnn(d);lvMark(f,el,a?a[Math.min(st,a.length-1)]:null,first,!!a)}).catch(function(){if(el.isConnected&&SHOW&&SHOW.k===k)lvMark(f,el,null,first,false)})}
